@@ -11,6 +11,70 @@
   // Export platform API
   window.HopperPlatform = window.HopperPlatform || {};
 
+  function getTranscriptRoot() {
+    return document.querySelector('#thread') ||
+      document.querySelector('main') ||
+      document.body;
+  }
+
+  /**
+   * Pull visible message text from a message node (handles newer ChatGPT DOM).
+   */
+  function extractMessageContent(el) {
+    if (!el) return '';
+
+    const tryText = (node) => (node && node.textContent ? node.textContent.trim() : '');
+
+    const selectors = [
+      '[data-message-content]',
+      '.prose',
+      '.whitespace-pre-wrap',
+      '.markdown',
+      '.text-base',
+      '[class*="message"]'
+    ];
+
+    for (let i = 0; i < selectors.length; i++) {
+      const found = el.querySelector(selectors[i]);
+      const t = tryText(found);
+      if (t.length > 0) return t;
+    }
+
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('button, svg, [role="toolbar"], [data-testid="copy-turn-action-button"]').forEach((n) => n.remove());
+    const fallback = tryText(clone);
+    if (fallback.length > 0) return fallback;
+
+    return tryText(el);
+  }
+
+  function collectMessageElements(root) {
+    let nodes = Array.from(root.querySelectorAll('[data-message-author-role]'));
+
+    if (nodes.length === 0 && document.querySelector('#thread')) {
+      const articles = document.querySelectorAll('#thread article');
+      const fromArticles = [];
+      articles.forEach((art) => {
+        const inner = art.querySelector('[data-message-author-role]');
+        if (inner) {
+          fromArticles.push(inner);
+        } else {
+          const role = art.getAttribute('data-message-author-role');
+          if (role) fromArticles.push(art);
+        }
+      });
+      if (fromArticles.length > 0) {
+        nodes = fromArticles;
+      }
+    }
+
+    if (nodes.length === 0) {
+      nodes = Array.from(document.querySelectorAll('[data-message-author-role]'));
+    }
+
+    return nodes;
+  }
+
   window.HopperPlatform.chatgpt = {
     name: 'ChatGPT',
     hostnames: ['chat.openai.com', 'chatgpt.com'],
@@ -27,76 +91,42 @@
      * Scans the DOM to identify and parse chat messages.
      *
      * Strategies:
-     * 1. Locates the main chat container.
-     * 2. Iterates through nodes with 'data-message-author-role'.
-     * 3. Extracts text content using a fallback chain of selectors.
+     * 1. Locates the transcript root (#thread, main, or body).
+     * 2. Iterates through nodes with 'data-message-author-role' (with article fallback).
+     * 3. Extracts text via [data-message-content], .prose, legacy classes, then safe clone fallback.
      *
      * @returns {Array} Array of normalized message objects.
      */
     detectMessages: function () {
       try {
-        const container = document.querySelector('main');
-        if (!container) {
+        const root = getTranscriptRoot();
+        if (!root) {
           return [];
         }
 
-        const messageElements = container.querySelectorAll('[data-message-author-role]');
+        const messageElements = collectMessageElements(root);
         const newMessages = [];
 
         messageElements.forEach((el, index) => {
           const roleAttr = el.getAttribute('data-message-author-role');
           if (!roleAttr) return;
 
-          const role = roleAttr; // 'user' or 'assistant'
+          const role = roleAttr;
 
-          // Content Extraction Strategy:
-          // Attempt to resolve message content using a prioritized list of selectors
-          // to handle various message states (e.g., code blocks, editing mode).
-          let content = '';
-
-          // Priority 1: Pre-formatted whitespace (common for code/structured text)
-          const whitespaceEl = el.querySelector('.whitespace-pre-wrap');
-          if (whitespaceEl && whitespaceEl.textContent.trim().length > 0) {
-            content = whitespaceEl.textContent.trim();
-          }
-
-          // Priority 2: Standard Markdown container
-          if (!content || content.length < 1) {
-            const markdownEl = el.querySelector('.markdown');
-            if (markdownEl && markdownEl.textContent.trim().length > 0) {
-              content = markdownEl.textContent.trim();
-            }
-          }
-
-          // Priority 3: Base text container
-          if (!content || content.length < 1) {
-            const textBaseEl = el.querySelector('.text-base');
-            if (textBaseEl && textBaseEl.textContent.trim().length > 0) {
-              content = textBaseEl.textContent.trim();
-            }
-          }
-
-          // Priority 4: Fallback to generic message class or element text
-          if (!content || content.length < 1) {
-            const messageContent = el.querySelector('[class*="message"]') || el;
-            content = messageContent.textContent.trim();
-          }
-
-          // Normalize whitespace
+          let content = extractMessageContent(el);
           content = content.replace(/\s+/g, ' ').trim();
 
           if (!content || content.length < 1) {
             return;
           }
 
-          // Generate a stable ID based on role, index, and content hash
           const contentHash = content.substring(0, 50).replace(/\s/g, '').substring(0, 20);
           const id = `msg-chatgpt-${role}-${index}-${contentHash}`;
 
           newMessages.push({
             id,
             role: role,
-            content: content.substring(0, 200), // Preview for sidebar
+            content: content.substring(0, 200),
             fullContent: content,
             element: el,
             timestamp: Date.now()
@@ -112,22 +142,24 @@
 
     /**
      * Returns the main scrollable container for the chat interface.
-     * Used by the core logic to attach scroll listeners.
      */
     getContainer: function () {
-      return document.querySelector('main');
+      const thread = document.querySelector('#thread');
+      if (thread && thread.isConnected) {
+        return thread;
+      }
+      return document.querySelector('main') || document.body;
     },
 
     /**
      * Returns the CSS selector used to identify individual message elements.
      */
     getMessageSelector: function () {
-      return '[data-message-author-role]';
+      return '#thread [data-message-author-role], main [data-message-author-role], [data-message-author-role]';
     },
 
     /**
      * Normalizes the current URL to detect conversation context switches.
-     * Strips hash fragments and trailing slashes to ensure stable comparison.
      *
      * @param {string} url - The raw URL to normalize.
      * @returns {string} The normalized path and search query.
@@ -142,4 +174,3 @@
     }
   };
 })();
-

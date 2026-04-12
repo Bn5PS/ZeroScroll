@@ -11,6 +11,26 @@
   // Export platform API
   window.HopperPlatform = window.HopperPlatform || {};
 
+  const USER_ROOT_SELECTORS = [
+    'user-query-content',
+    'user-query',
+    '.user-query-bubble-with-background',
+    '.user-query-container',
+    '[class*="user-query-bubble"]',
+    '[class*="UserQuery"]',
+    '[data-turn-role="user"]',
+    '[message-type="USER"]'
+  ];
+
+  const ASSISTANT_ROOT_SELECTORS = [
+    'model-response',
+    'response-container',
+    'div.response-container',
+    '[class*="model-response"]',
+    '[data-turn-role="model"]',
+    '[message-type="MODEL"]'
+  ];
+
   window.HopperPlatform.gemini = {
     name: 'Gemini',
     hostnames: ['gemini.google.com'],
@@ -26,21 +46,17 @@
     /**
      * Scans the DOM to identify and parse chat messages.
      *
-     * Strategy:
-     * 1. Resolves the main container using Gemini-specific selectors.
-     * 2. Aggregates user and assistant message blocks separately, then merges.
-     * 3. Sorts elements by DOM position to ensure chronological order.
-     * 4. Applies role heuristics and stable ID assignment.
-     * 5. Filters out streaming or incomplete messages.
-     *
      * @returns {Array} Array of normalized message objects.
      */
     detectMessages: function () {
       try {
         const container = document.querySelector('main') ||
+          document.querySelector('[class*="conversation-container"]') ||
+          document.querySelector('[class*="chat-app"]') ||
           document.querySelector('[class*="chat"]') ||
           document.querySelector('[class*="conversation"]') ||
-          document.querySelector('response-container')?.parentElement;
+          document.querySelector('response-container')?.parentElement ||
+          document.body;
 
         if (!container) {
           return [];
@@ -48,10 +64,10 @@
 
         const newMessages = [];
         const seen = new Set();
+        const emittedTurnSignatures = new Set();
         let order = 0;
 
-        // Checks if an element is in an active streaming state
-        const isStreaming = (element) => {
+        const isStreaming = (element, role) => {
           if (!element) return false;
           const busyEl = element.closest('[aria-busy="true"]') || element.querySelector('[aria-busy="true"]');
           if (busyEl) return true;
@@ -59,36 +75,39 @@
           if (ariaLive && ariaLive.toLowerCase() === 'polite' && element.getAttribute('aria-busy') === 'true') {
             return true;
           }
-          const text = element.textContent?.trim().toLowerCase() || '';
-          if (text.length <= 80 && (text.includes('thinking') || text.includes('preparing'))) {
-            return true;
+          if (role === 'assistant') {
+            const text = element.textContent?.trim().toLowerCase() || '';
+            if (text.length <= 80 && (text.includes('thinking') || text.includes('preparing'))) {
+              return true;
+            }
           }
           return false;
         };
 
-        // Generates or retrieves a stable ID for an element to prevent duplication on re-detection
         const getStableId = (el, role, fallbackHash) => {
           if (!el) return `msg-gemini-${role}-${fallbackHash}`;
           const existing = el.getAttribute('data-hopper-id');
           if (existing) return existing;
 
-          const domId = el.getAttribute('data-message-id') || el.id;
+          const domId = el.getAttribute('data-message-id') || el.getAttribute('id') || el.getAttribute('data-node-id');
           const newId = domId ? `msg-gemini-${role}-${domId}` : `msg-gemini-${role}-${fallbackHash}`;
           el.setAttribute('data-hopper-id', newId);
           return newId;
         };
 
-        // Normalizes a node to its outermost message container
         const normalizeNode = (node) => {
           if (!node) return null;
-          const userWrapper = node.closest('.user-query-container, user-query-content');
+          const userSel = '.user-query-container, user-query-content, user-query, [class*="user-query-bubble"], [class*="UserQuery"], [data-turn-role="user"], [message-type="USER"]';
+          const userWrapper = node.closest(userSel);
           if (userWrapper) return userWrapper;
-          const responseWrapper = node.closest('response-container, div.response-container');
+
+          const asstSel = 'model-response, response-container, div.response-container, [class*="model-response"], [data-turn-role="model"], [message-type="MODEL"]';
+          const responseWrapper = node.closest(asstSel);
           if (responseWrapper) return responseWrapper;
+
           return node;
         };
 
-        // Checks if an element is visually hidden
         const isHidden = (el) => {
           if (!el) return true;
           if (el.hasAttribute('hidden')) return true;
@@ -99,44 +118,43 @@
           return false;
         };
 
-        // Processes a single message node and adds it to the collection if valid
-        const handleNode = (node, roleHint) => {
-          if (!node) return;
-          const el = normalizeNode(node);
-          if (!el || seen.has(el)) return;
-          if (isHidden(el)) return;
+        const isUserRoot = (el) => {
+          if (!el || !el.matches) return false;
+          return el.matches(
+            'user-query-content, user-query, .user-query-container, .user-query-bubble-with-background, [class*="user-query-bubble"], [class*="UserQuery"], [data-turn-role="user"], [message-type="USER"]'
+          );
+        };
 
-          let role = roleHint || 'assistant';
+        const stripUserPrefix = (text) => {
+          if (!text) return '';
+          return text
+            .replace(/^\s*you\s+said\s*[:,-]?\s*/i, '')
+            .replace(/^\s*you\s+said[’']?s?\s*[:,-]?\s*/i, '')
+            .trim();
+        };
 
-          // Role Classification: Check for user-specific patterns
-          if (el.matches('.user-query-container, user-query-content')) {
-            role = 'user';
+        const extractUserText = (el) => {
+          const userInnerSelectors = [
+            '.query-text',
+            '.query-content',
+            '[class*="query-text"]',
+            '[class*="query-content"]',
+            'rich-text',
+            '[class*="rich-text"]',
+            'user-query-content',
+            '.markdown-main-panel',
+            '.markdown'
+          ];
+          for (let i = 0; i < userInnerSelectors.length; i++) {
+            const inner = el.querySelector(userInnerSelectors[i]);
+            if (inner && inner.textContent && inner.textContent.trim().length > 0) {
+              return stripUserPrefix(inner.textContent.trim());
+            }
           }
+          return '';
+        };
 
-          if (el.matches('response-container, div.response-container')) {
-            role = 'assistant';
-          }
-
-          if (el.querySelector('[class*="user"]') ||
-            el.querySelector('[class*="User"]') ||
-            el.getAttribute('data-role') === 'user' ||
-            el.getAttribute('data-message-role') === 'user' ||
-            el.classList.toString().toLowerCase().includes('user')) {
-            role = 'user';
-          }
-
-          if (el.querySelector('[class*="model"]') ||
-            el.querySelector('[class*="assistant"]') ||
-            el.querySelector('[class*="Assistant"]') ||
-            el.getAttribute('data-role') === 'assistant' ||
-            el.getAttribute('data-message-role') === 'model' ||
-            el.classList.toString().toLowerCase().includes('model')) {
-            role = 'assistant';
-          }
-
-          let content = '';
-
-          // Content Extraction: Target markdown or text containers, fallback to element itself
+        const extractAssistantText = (el) => {
           const textEl = el.querySelector('.markdown, .markdown-main-panel') ||
             el.querySelector('[class*="text"]') ||
             el.querySelector('[class*="content"]') ||
@@ -146,21 +164,83 @@
 
           if (textEl) {
             const clone = textEl.cloneNode(true);
-            // Remove UI elements that are not part of the message content
-            clone.querySelectorAll('button, svg, cite-chip, inline-copy-host, response-actions-bar').forEach(node => node.remove());
-            content = clone.textContent || '';
+            clone.querySelectorAll('button, svg, cite-chip, inline-copy-host, response-actions-bar').forEach((n) => n.remove());
+            return (clone.textContent || '').trim();
+          }
+          return '';
+        };
+
+        const handleNode = (node, roleHint) => {
+          if (!node) return;
+          const el = normalizeNode(node);
+          if (!el || seen.has(el)) return;
+          if (isHidden(el)) return;
+
+          let role = roleHint || 'assistant';
+
+          if (isUserRoot(el)) {
+            role = 'user';
           }
 
-          content = content.replace(/\s+/g, ' ').trim();
+          if (el.matches('response-container, div.response-container, model-response, [class*="model-response"], [data-turn-role="model"], [message-type="MODEL"]')) {
+            role = 'assistant';
+          }
 
-          // Skip streaming assistant messages (incomplete content)
-          if (role === 'assistant' && isStreaming(el)) {
+          if (el.querySelector('[class*="user"]') ||
+            el.querySelector('[class*="User"]') ||
+            el.getAttribute('data-role') === 'user' ||
+            el.getAttribute('data-message-role') === 'user' ||
+            el.getAttribute('data-turn-role') === 'user' ||
+            el.getAttribute('message-type') === 'USER' ||
+            el.classList.toString().toLowerCase().includes('user-query')) {
+            role = 'user';
+          }
+
+          if (el.querySelector('[class*="model"]') ||
+            el.querySelector('[class*="assistant"]') ||
+            el.querySelector('[class*="Assistant"]') ||
+            el.getAttribute('data-role') === 'assistant' ||
+            el.getAttribute('data-message-role') === 'model' ||
+            el.getAttribute('data-turn-role') === 'model' ||
+            el.getAttribute('message-type') === 'MODEL' ||
+            el.classList.toString().toLowerCase().includes('model-response')) {
+            role = 'assistant';
+          }
+
+          let content = role === 'user' ? extractUserText(el) : extractAssistantText(el);
+
+          if (!content || content.length < 1) {
+            const clone = el.cloneNode(true);
+            clone.querySelectorAll('button, svg, cite-chip, inline-copy-host, response-actions-bar').forEach((n) => n.remove());
+            content = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+          } else {
+            content = content.replace(/\s+/g, ' ').trim();
+          }
+
+          if (role === 'user') {
+            content = stripUserPrefix(content);
+          }
+
+          if (role === 'assistant' && isStreaming(el, role)) {
             return;
           }
 
           if (!content || content.length < 1) {
             return;
           }
+
+          // Extra in-platform guard: Gemini DOM can surface multiple matching
+          // nodes for the same logical turn across wrapper variants.
+          const domFingerprint = el.getAttribute('data-message-id') ||
+            el.getAttribute('id') ||
+            el.getAttribute('data-node-id') ||
+            '';
+          const contentFingerprint = content.toLowerCase().substring(0, 180);
+          const turnSignature = `${role}|${domFingerprint}|${contentFingerprint}`;
+          if (emittedTurnSignatures.has(turnSignature)) {
+            return;
+          }
+          emittedTurnSignatures.add(turnSignature);
 
           const contentHash = content.substring(0, 80).replace(/\s/g, '').substring(0, 30) || `${Date.now()}`;
           const id = getStableId(el, role, `${order}-${contentHash}`);
@@ -178,26 +258,37 @@
           });
         };
 
-        // Aggregation: Collect user and assistant blocks separately
-        let userBlocks = Array.from(container.querySelectorAll('user-query-content'));
+        const collectBySelectors = (selectors) => {
+          const list = [];
+          selectors.forEach((sel) => {
+            try {
+              container.querySelectorAll(sel).forEach((n) => list.push(n));
+            } catch (e) {
+              /* invalid selector in older engines */
+            }
+          });
+          return list;
+        };
+
+        let userBlocks = collectBySelectors(USER_ROOT_SELECTORS);
+
         if (userBlocks.length === 0) {
-          userBlocks = Array.from(container.querySelectorAll('.user-query-container.user-query-bubble, .user-query-bubble-with-background'));
+          userBlocks = Array.from(container.querySelectorAll('.user-query-container.user-query-bubble'));
         }
 
-        let assistantBlocks = Array.from(container.querySelectorAll('model-response'));
-        if (assistantBlocks.length === 0) {
-          assistantBlocks = Array.from(container.querySelectorAll('response-container, div.response-container'));
-        }
+        let assistantBlocks = collectBySelectors(ASSISTANT_ROOT_SELECTORS);
 
         const messageElements = [...userBlocks, ...assistantBlocks];
 
-        // Chronological Sorting: Ensure messages are processed in visual order
         messageElements.sort((a, b) => {
           if (a === b) return 0;
           return (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
         });
 
-        messageElements.forEach(el => handleNode(el, el.matches('.user-query-container, user-query-content') ? 'user' : 'assistant'));
+        messageElements.forEach((el) => {
+          const hint = isUserRoot(el) ? 'user' : 'assistant';
+          handleNode(el, hint);
+        });
 
         return newMessages;
       } catch (error) {
@@ -211,16 +302,20 @@
      */
     getContainer: function () {
       return document.querySelector('main') ||
+        document.querySelector('[class*="conversation-container"]') ||
+        document.querySelector('[class*="chat-app"]') ||
         document.querySelector('[class*="chat"]') ||
         document.querySelector('[class*="conversation"]') ||
-        document.querySelector('response-container')?.parentElement;
+        document.querySelector('response-container')?.parentElement ||
+        document.body;
     },
 
     /**
      * Returns the CSS selectors used to identify message elements.
      */
     getMessageSelector: function () {
-      return '[data-message-id], [class*="message"], [class*="Message"], response-container, div.response-container, .user-query-container, user-query-content, .query-content';
+      return USER_ROOT_SELECTORS.concat(ASSISTANT_ROOT_SELECTORS).join(', ') +
+        ', [data-message-id], [class*="message"], [class*="Message"], .query-content';
     },
 
     /**
@@ -236,4 +331,3 @@
     }
   };
 })();
-

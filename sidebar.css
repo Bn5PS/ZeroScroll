@@ -1,114 +1,34 @@
-/* ZeroScroll Native Redesign - Refined */
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap');
+/* ZeroScroll — Minimal Dot List Sidebar */
 
 #hopper-root {
   all: initial;
-  font-family: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* Theme Variables */
-#hopper-root {
-  /* Light Mode (Default) */
-  --hopper-font-sans: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --hopper-bg-panel: rgba(255, 255, 255, 0.9);
-  --hopper-bg-subtle: rgba(0, 0, 0, 0.04);
-  --hopper-bg-hover: rgba(0, 0, 0, 0.06);
-  --hopper-bg-active: rgba(0, 0, 0, 0.1);
-  --hopper-border: rgba(0, 0, 0, 0.1);
-  --hopper-border-hover: rgba(0, 0, 0, 0.15);
-  --hopper-text-primary: #1a1a1a;
-  --hopper-text-secondary: #4a4a4a;
-  --hopper-text-tertiary: #888888;
-  --hopper-shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08);
-  --hopper-backdrop: blur(20px) saturate(180%);
-  --hopper-radius-panel: 16px;
-  --hopper-radius-card: 10px;
-
-  /* Animation */
-  --hopper-ease: cubic-bezier(0.2, 0.0, 0.2, 1);
-  --hopper-duration: 0.2s;
-
-  /* Platform Colors (Default) */
-  --hopper-accent: #003b82;
-  --hopper-accent-bg: rgba(0, 59, 130, 0.1);
-}
-
-#hopper-root[data-theme="dark"] {
-  --hopper-bg-panel: rgba(30, 30, 30, 0.9);
-  --hopper-bg-subtle: rgba(255, 255, 255, 0.08);
-  --hopper-bg-hover: rgba(255, 255, 255, 0.12);
-  --hopper-bg-active: rgba(255, 255, 255, 0.18);
-  --hopper-border: rgba(255, 255, 255, 0.12);
-  --hopper-border-hover: rgba(255, 255, 255, 0.2);
-  /* Improved Contrast for Dark Mode */
-  --hopper-text-primary: #ffffff;
-  --hopper-text-secondary: #e0e0e0;
-  --hopper-text-tertiary: #a0a0a0;
-  --hopper-shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-/* Platform Specifics */
-#hopper-root[data-platform="chatgpt"] {
-  --hopper-accent: #003b82;
-  --hopper-accent-bg: rgba(0, 59, 130, 0.15);
-}
-
-#hopper-root[data-platform="claude"] {
-  --hopper-accent: #f97316;
-  --hopper-accent-bg: rgba(249, 115, 22, 0.15);
-}
-
-#hopper-root[data-platform="gemini"] {
-  --hopper-accent: #0ea5e9;
-  --hopper-accent-bg: rgba(14, 165, 233, 0.15);
-}
-
-#hopper-root[data-platform="kimi"] {
-  --hopper-accent: #a855f7;
-  --hopper-accent-bg: rgba(168, 85, 247, 0.15);
-}
-
-#hopper-root[data-platform="deepseek"] {
-  --hopper-accent: #5B8DEF;
-  --hopper-accent-bg: rgba(91, 141, 239, 0.15);
-}
-
-#hopper-root[data-platform="qwen"] {
-  --hopper-accent: #06b6d4;
-  --hopper-accent-bg: rgba(6, 182, 212, 0.15);
-}
-
-#hopper-root[data-platform="grok"] {
-  --hopper-accent: #000000;
-  --hopper-accent-bg: rgba(0, 0, 0, 0.1);
-}
-
-#hopper-root[data-theme="dark"][data-platform="grok"] {
-  --hopper-accent: #ffffff;
-  --hopper-accent-bg: rgba(255, 255, 255, 0.1);
-}
-
-/* Sidebar Container */
+/* ── Sidebar Container ── */
 .hopper-sidebar {
   position: fixed;
   top: 80px;
-  right: 12px;
+  right: 0;
   bottom: 12px;
-  width: 360px;
-  background: var(--hopper-bg-panel);
-  backdrop-filter: var(--hopper-backdrop);
-  -webkit-backdrop-filter: var(--hopper-backdrop);
-  border: 1px solid var(--hopper-border);
-  border-radius: var(--hopper-radius-panel);
-  box-shadow: var(--hopper-shadow-panel);
+  /* Remove fixed width, set min/max, let JS manage actual width */
+  min-width: 100px;
+  max-width: 400px;
+  /* Removed fixed bottom/width, set initial values */
+  width: 140px;
+  height: calc(100vh - 92px); /* 100vh - top 80px - bottom 12px */
+  background: rgba(25, 25, 25, 0.92);
+  border-radius: 12px 0 0 12px;
   z-index: 2147483647;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform var(--hopper-duration) var(--hopper-ease), opacity var(--hopper-duration) var(--hopper-ease);
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0.2, 1),
+              opacity 0.2s cubic-bezier(0.2, 0, 0.2, 1);
   transform-origin: right center;
-  font-size: 14px;
-  color: var(--hopper-text-primary);
+  font-size: 12px;
+  color: #c0c0c0;
+  box-sizing: border-box;
 }
 
 .hopper-sidebar.hopper-hidden {
@@ -117,370 +37,160 @@
   pointer-events: none;
 }
 
-/* Resize Handle */
-.hopper-resize-handle {
+/* ── Resizing Handles ── */
+.hopper-resize-handle-x {
   position: absolute;
-  left: 0;
   top: 0;
+  left: 0;
   bottom: 0;
   width: 6px;
   cursor: ew-resize;
   z-index: 10;
+  background: transparent;
+  transition: background 0.2s;
 }
 
-.hopper-resize-handle:hover {
-  background: var(--hopper-accent);
-  opacity: 0.5;
+.hopper-resize-handle-x:hover,
+.hopper-resize-handle-x.active {
+  background: rgba(232, 134, 74, 0.3); /* Subtle orange glow when resizing */
 }
 
-/* Header */
+.hopper-resize-handle-corner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  cursor: nesw-resize;
+  z-index: 11;
+  background: transparent;
+}
+
+/* ── Header ── */
 .hopper-header {
-  padding: 14px 16px;
+  padding: 10px 12px 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  border-bottom: 1px solid transparent;
-  /* Placeholder for potential separator */
 }
 
-.hopper-header-title h2 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--hopper-text-primary);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.hopper-header-count {
+  font-size: 11px;
+  color: #777;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
-.hopper-platform-tag {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--hopper-text-primary);
-  text-transform: capitalize;
-  letter-spacing: -0.01em;
-  padding: 0;
+.hopper-close-btn {
   background: none;
-  border-radius: 0;
-}
-
-.hopper-header-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.hopper-btn-icon {
-  background: transparent;
   border: none;
-  color: var(--hopper-text-tertiary);
+  color: #555;
   cursor: pointer;
-  padding: 6px;
-  border-radius: 6px;
-  transition: all 0.2s;
+  padding: 2px;
+  line-height: 1;
+  font-size: 14px;
+  border-radius: 4px;
+  transition: color 0.15s;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.hopper-btn-icon:hover {
-  color: var(--hopper-text-primary);
-  background: var(--hopper-bg-hover);
+.hopper-close-btn:hover {
+  color: #aaa;
 }
 
-/* Tabs */
-.hopper-tabs {
-  margin: 0 16px 8px;
-  padding: 3px;
-  background: var(--hopper-bg-subtle);
-  border-radius: 16px;
-  display: flex;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.hopper-tab {
-  flex: 1;
-  border: none;
-  background: transparent;
-  padding: 6px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--hopper-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.hopper-tab:hover {
-  color: var(--hopper-text-primary);
-}
-
-.hopper-tab.hopper-tab-active {
-  background: var(--hopper-bg-panel);
-  color: var(--hopper-text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-#hopper-root[data-theme="dark"] .hopper-tab.hopper-tab-active {
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-}
-
-.hopper-tab-count {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 10px;
-  background: var(--hopper-bg-active);
-  color: var(--hopper-text-secondary);
-}
-
-.hopper-tab.hopper-tab-active .hopper-tab-count {
-  background: var(--hopper-accent);
-  color: #fff;
-}
-
-/* Search */
-.hopper-search {
-  margin: 0 16px 8px;
-  /* Match tabs margin */
-  padding: 3px;
-  /* Match tabs padding */
-  flex-shrink: 0;
-  background: var(--hopper-bg-subtle);
-  /* Match tabs background */
-  border-radius: 16px;
-  /* Match tabs radius */
-}
-
-.hopper-search input {
-  width: 100%;
-  padding: 6px 10px;
-  /* Match tab button padding */
-  border-radius: 12px;
-  /* Match tab button radius */
-  border: none;
-  /* Remove border to match tab style */
-  background: transparent;
-  /* Transparent to show container bg */
-  color: var(--hopper-text-primary);
-  font-size: 12px;
-  /* Match tab font size */
-  font-weight: 500;
-  /* Match tab font weight */
-  outline: none;
-  transition: all 0.2s;
-  box-sizing: border-box;
-}
-
-.hopper-search input:focus {
-  border-color: var(--hopper-accent);
-  background: var(--hopper-bg-panel);
-}
-
-.hopper-search input::placeholder {
-  color: var(--hopper-text-tertiary);
-}
-
-/* Messages List */
+/* ── Prompt List ── */
 .hopper-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 0 12px 12px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--hopper-border) transparent;
+  padding: 4px 10px 12px;
+  scrollbar-width: none;
 }
 
 .hopper-messages::-webkit-scrollbar {
-  width: 4px;
+  display: none;
 }
 
-.hopper-messages::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.hopper-messages::-webkit-scrollbar-thumb {
-  background: var(--hopper-border);
-  border-radius: 4px;
-}
-
-.hopper-messages::-webkit-scrollbar-thumb:hover {
-  background: var(--hopper-text-tertiary);
-}
-
-.hopper-empty {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--hopper-text-tertiary);
-  font-size: 13px;
-}
-
-/* Message Card - Refined Layout */
+/* ── Prompt Row ── */
 .hopper-message {
-  padding: 8px 10px;
-  margin-bottom: 2px;
-  border-radius: var(--hopper-radius-card);
-  background: transparent;
-  transition: background 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
   cursor: pointer;
+  transition: background 0.12s ease;
   position: relative;
+  overflow: visible; /* we need visible for the connecting line */
+}
+
+/* Connecting Timeline Line */
+.hopper-message:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: -10px; /* connect to next row */
+  left: 10px; /* centered under the number */
+  width: 1px;
+  background: rgba(232, 134, 74, 0.25); /* Faint orange line */
+  z-index: 1;
 }
 
 .hopper-message:hover {
-  background: var(--hopper-bg-hover);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .hopper-message.hopper-message-active {
-  background: var(--hopper-bg-active);
-  border-left: 3px solid var(--hopper-accent);
+  background: rgba(232, 134, 74, 0.12);
 }
 
-.hopper-message-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-
-.hopper-message-number {
+.hopper-prompt-dot {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 10px;
+  color: #E8864A;
+  font-size: 10px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--hopper-text-tertiary);
-  background: var(--hopper-bg-subtle);
-  border-radius: 6px;
-  line-height: 1;
+  z-index: 2; /* appear above the line */
 }
 
-/* Badges */
-.hopper-badge-user,
-.hopper-badge-assistant {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 6px;
-  text-transform: uppercase;
-  flex-shrink: 0;
-  min-width: 24px;
-  text-align: center;
-}
-
-.hopper-badge-user {
-  background: var(--hopper-bg-active);
-  color: var(--hopper-text-secondary);
-}
-
-.hopper-badge-assistant {
-  background: var(--hopper-accent-bg);
-  color: var(--hopper-accent);
-}
-
-/* Content - Single Line with Ellipsis */
 .hopper-message-content {
   flex: 1;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--hopper-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b0b0b0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-  /* Required for flex child truncation */
 }
 
 .hopper-message:hover .hopper-message-content {
-  color: var(--hopper-text-primary);
+  color: #e0e0e0;
 }
 
-/* Actions - Side by Side, Show on Hover */
-.hopper-message-actions {
-  display: flex;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  flex-shrink: 0;
+/* ── Empty State ── */
+.hopper-empty {
+  text-align: center;
+  padding: 24px 10px;
+  color: #555;
+  font-size: 11px;
 }
 
-.hopper-message:hover .hopper-message-actions {
-  opacity: 1;
-}
-
-.hopper-message-actions .hopper-btn-icon {
-  padding: 4px;
-  color: var(--hopper-text-tertiary);
-}
-
-.hopper-message-actions .hopper-btn-icon:hover {
-  color: var(--hopper-text-primary);
-  background: var(--hopper-bg-active);
-}
-
-/* Message Preview Tooltip */
-.hopper-message-preview {
-
-  position: fixed;
-  display: none;
-  z-index: 2147483647;
-  box-sizing: border-box;
-  max-width: 320px;
-
-
-  background: var(--hopper-bg-panel);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--hopper-border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-
-
-  padding: 12px 14px;
-  margin: 0;
-
-
-  font-family: "Vend Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--hopper-text-primary);
-  text-align: left;
-  white-space: normal;
-  word-wrap: break-word;
-
-  max-height: 84px;
-  /* ~4 lines of text */
-  overflow: hidden;
-  overflow-wrap: break-word;
-}
-
-
-.hopper-message-preview[style*="display: block"] {
-  display: block !important;
-}
-
-/* Pill (Trigger) - Floating Handle */
+/* ── Pill Toggle ── */
 .hopper-pill {
   all: initial;
   position: fixed;
   top: 80px;
   right: 0;
-  transform: none;
-  width: 24px;
-  height: 64px;
-  border-radius: 12px 0 0 12px;
-  background: var(--hopper-bg-panel);
-  backdrop-filter: var(--hopper-backdrop);
-  -webkit-backdrop-filter: var(--hopper-backdrop);
-  border: 1px solid var(--hopper-border);
-  border-right: none;
-  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.1);
+  width: 18px;
+  height: 50px;
+  border-radius: 8px 0 0 8px;
+  background: rgba(25, 25, 25, 0.85);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -495,9 +205,8 @@
 }
 
 .hopper-pill:hover {
-  width: 32px;
-  background: var(--hopper-bg-hover);
-  padding-right: 4px;
+  width: 24px;
+  background: rgba(40, 40, 40, 0.95);
 }
 
 .hopper-pill.hopper-hidden {
@@ -515,60 +224,40 @@
   justify-content: center;
   position: relative;
   box-sizing: border-box;
-  color: var(--hopper-text-secondary);
+  color: #666;
 }
 
 .hopper-pill:hover .hopper-pill-content {
-  color: var(--hopper-text-primary);
+  color: #aaa;
 }
 
 .hopper-pill-badge {
   all: initial;
   position: absolute;
-  top: -6px;
-  left: -6px;
+  top: -5px;
+  left: -5px;
   z-index: 2;
   pointer-events: none;
 }
 
 .hopper-badge {
   all: unset;
-  background: var(--hopper-accent);
+  background: #E8864A;
   color: #fff;
-  font-family: var(--hopper-font-sans);
-  font-size: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 9px;
   font-weight: 700;
-  min-width: 18px;
-  height: 18px;
-  border-radius: 9px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
-  border: 2px solid var(--hopper-bg-panel);
+  padding: 0 3px;
   box-sizing: border-box;
   line-height: 1;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* Hide badge if 0 - Handled in JS */
 .hopper-badge:empty {
-  display: none;
-}
-
-/* Theme Toggle Icons */
-.hopper-theme-icon {
-  display: none;
-}
-
-#hopper-root[data-theme="light"] .hopper-theme-icon-light {
-  display: block;
-}
-
-#hopper-root[data-theme="dark"] .hopper-theme-icon-dark {
-  display: block;
-}
-
-.hopper-tooltip {
   display: none;
 }
