@@ -548,21 +548,28 @@ function observeDOM() {
               const hasAdded = Array.from(m.addedNodes).some(node => {
                 if (node.nodeType === Node.ELEMENT_NODE) {
                   const el = node;
-                  return (el.id && el.id.startsWith('message-')) ||
+                  return el.classList.contains('qwen-chat-message') ||
+                    el.classList.contains('qwen-chat-message-user') ||
+                    el.classList.contains('qwen-chat-message-assistant') ||
+                    (el.id && el.id.startsWith('qwen-chat-message-')) ||
+                    // Legacy selectors
+                    (el.id && el.id.startsWith('message-')) ||
                     el.classList.contains('user-message') ||
                     el.classList.contains('response-meesage-container') ||
                     el.classList.contains('response-message-container') ||
-                    el.querySelector('div[id^="message-"], .user-message, .response-meesage-container, .response-message-container, .markdown-content-container, #response-content-container') !== null;
+                    el.querySelector('div.qwen-chat-message, div[id^="qwen-chat-message-"], .chat-user-message-container-wrapper, .message-hoc-container, div[id^="message-"], .user-message, .response-meesage-container, .response-message-container, .markdown-content-container') !== null;
                 }
                 return false;
               });
               if (m.type === 'attributes' && m.target) {
-                if (m.target.id && m.target.id.startsWith('message-')) return true;
-                if (m.target.closest && m.target.closest('div[id^="message-"]')) return true;
+                if (m.target.classList && (m.target.classList.contains('qwen-chat-message') || m.target.classList.contains('qwen-chat-message-user') || m.target.classList.contains('qwen-chat-message-assistant'))) return true;
+                if (m.target.id && (m.target.id.startsWith('qwen-chat-message-') || m.target.id.startsWith('message-'))) return true;
+                if (m.target.closest && m.target.closest('div.qwen-chat-message, div[id^="qwen-chat-message-"], div[id^="message-"]')) return true;
               }
               if (m.type === 'childList' && m.target) {
-                if (m.target.id && m.target.id.startsWith('message-')) return true;
-                if (m.target.closest && m.target.closest('div[id^="message-"]')) return true;
+                if (m.target.classList && (m.target.classList.contains('qwen-chat-message') || m.target.classList.contains('qwen-chat-message-user') || m.target.classList.contains('qwen-chat-message-assistant'))) return true;
+                if (m.target.id && (m.target.id.startsWith('qwen-chat-message-') || m.target.id.startsWith('message-'))) return true;
+                if (m.target.closest && m.target.closest('div.qwen-chat-message, div[id^="qwen-chat-message-"], div[id^="message-"]')) return true;
               }
               return hasAdded;
             });

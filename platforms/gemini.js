@@ -64,6 +64,7 @@
 
         const newMessages = [];
         const seen = new Set();
+        const emittedTurnSignatures = new Set();
         let order = 0;
 
         const isStreaming = (element, role) => {
@@ -124,6 +125,14 @@
           );
         };
 
+        const stripUserPrefix = (text) => {
+          if (!text) return '';
+          return text
+            .replace(/^\s*you\s+said\s*[:,-]?\s*/i, '')
+            .replace(/^\s*you\s+said[’']?s?\s*[:,-]?\s*/i, '')
+            .trim();
+        };
+
         const extractUserText = (el) => {
           const userInnerSelectors = [
             '.query-text',
@@ -139,7 +148,7 @@
           for (let i = 0; i < userInnerSelectors.length; i++) {
             const inner = el.querySelector(userInnerSelectors[i]);
             if (inner && inner.textContent && inner.textContent.trim().length > 0) {
-              return inner.textContent.trim();
+              return stripUserPrefix(inner.textContent.trim());
             }
           }
           return '';
@@ -208,6 +217,10 @@
             content = content.replace(/\s+/g, ' ').trim();
           }
 
+          if (role === 'user') {
+            content = stripUserPrefix(content);
+          }
+
           if (role === 'assistant' && isStreaming(el, role)) {
             return;
           }
@@ -215,6 +228,19 @@
           if (!content || content.length < 1) {
             return;
           }
+
+          // Extra in-platform guard: Gemini DOM can surface multiple matching
+          // nodes for the same logical turn across wrapper variants.
+          const domFingerprint = el.getAttribute('data-message-id') ||
+            el.getAttribute('id') ||
+            el.getAttribute('data-node-id') ||
+            '';
+          const contentFingerprint = content.toLowerCase().substring(0, 180);
+          const turnSignature = `${role}|${domFingerprint}|${contentFingerprint}`;
+          if (emittedTurnSignatures.has(turnSignature)) {
+            return;
+          }
+          emittedTurnSignatures.add(turnSignature);
 
           const contentHash = content.substring(0, 80).replace(/\s/g, '').substring(0, 30) || `${Date.now()}`;
           const id = getStableId(el, role, `${order}-${contentHash}`);

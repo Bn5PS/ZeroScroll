@@ -2,8 +2,8 @@
  * Qwen Platform Strategy
  *
  * Implements the HopperPlatform interface for Alibaba Cloud's Qwen.
- * Uses predictable ID patterns (message-*) and class-based role classification.
- * Employs post-detection sorting to maintain chronological message order.
+ * Updated for Qwen's new DOM structure using qwen-chat-message-* classes and IDs.
+ * Uses cascading selector strategies for content extraction.
  */
 (function () {
   'use strict';
@@ -25,121 +25,171 @@
     /**
      * Scans the DOM to identify and parse chat messages.
      *
-     * Strategy:
-     * 1. Collects all message elements via predictable ID pattern (message-*).
-     * 2. Filters out non-message elements (input containers, buttons).
-     * 3. Classifies role using class signatures (user-message vs response-meesage-container).
-     * 4. Extracts content using cascading selector strategies.
-     * 5. Sorts messages by DOM position to ensure chronological order.
+     * Strategy (updated for new Qwen DOM):
+     * 1. Collects all message elements via class "qwen-chat-message".
+     * 2. Classifies role using class signatures:
+     *    - "qwen-chat-message-user" for user messages
+     *    - "qwen-chat-message-assistant" for assistant messages
+     * 3. Extracts user content from nested containers:
+     *    chat-user-message-container-wrapper > ... > p.user-message-content
+     * 4. Sorts messages by DOM position to ensure chronological order.
      *
      * @returns {Array} Array of normalized message objects.
      */
     detectMessages: function () {
       try {
-        // Container Resolution: Multiple fallback strategies
-        let container = document.querySelector('.chat-messages-container');
-        if (!container) {
-          container = document.querySelector('[class*="chat-messages"]');
-        }
-        if (!container) {
-          container = document.querySelector('main');
-        }
-        if (!container) {
-          container = document.body;
-        }
-
         const messages = [];
         let order = 0;
         const seen = new Set();
 
-        // Message Aggregation: Query all message elements from document
-        const allMessages = document.querySelectorAll('div[id^="message-"]');
+        // Primary strategy: New Qwen DOM with qwen-chat-message class
+        let allMessages = document.querySelectorAll('div.qwen-chat-message');
+
+        // Fallback: Try legacy selectors if new ones find nothing
+        if (allMessages.length === 0) {
+          allMessages = document.querySelectorAll('div[id^="message-"]');
+        }
+
+        // Additional fallback: Try ID-based selectors for new format
+        if (allMessages.length === 0) {
+          allMessages = document.querySelectorAll(
+            'div[id^="qwen-chat-message-user-"], div[id^="qwen-chat-message-assistant-"]'
+          );
+        }
 
         allMessages.forEach((msgEl, idx) => {
           try {
-            const msgId = msgEl.id;
-            if (!msgId || seen.has(msgId)) {
+            // Generate a unique key from id or index
+            const msgId = msgEl.id || `qwen-msg-${idx}`;
+            if (seen.has(msgId)) {
               return;
             }
 
-            // Filter: Skip non-message elements
-            if (msgId.includes('input-container') || msgId.includes('button-') || msgId.includes('language')) {
-              return;
-            }
+            // Role Classification: Check new class-based structure first
+            const isUserMessage =
+              msgEl.classList.contains('qwen-chat-message-user') ||
+              msgEl.classList.contains('user-message') ||
+              (msgEl.id && msgEl.id.startsWith('qwen-chat-message-user-'));
 
-            // Role Classification: Determine role based on classes and content signatures
-            const hasUserClass = msgEl.classList.contains('user-message');
-            const hasResponseClass = msgEl.classList.contains('response-meesage-container') ||
-              msgEl.classList.contains('response-message-container');
-            const hasResponseContent = msgEl.querySelector('.response-message-body, .markdown-content-container, .text-response-render-container') !== null;
+            const isAssistantMessage =
+              msgEl.classList.contains('qwen-chat-message-assistant') ||
+              msgEl.classList.contains('response-meesage-container') ||
+              msgEl.classList.contains('response-message-container') ||
+              (msgEl.id && msgEl.id.startsWith('qwen-chat-message-assistant-'));
 
-            const isUserMessage = hasUserClass;
-            const isAssistantMessage = hasResponseClass || hasResponseContent;
-
+            // If it's a generic qwen-chat-message without specific role class,
+            // try to infer from children
             if (!isUserMessage && !isAssistantMessage) {
-              return;
+              const hasUserContent = msgEl.querySelector(
+                '.chat-user-message-container-wrapper, .chat-user-message, .user-message-content'
+              );
+              const hasAssistantContent = msgEl.querySelector(
+                '.message-hoc-container, .response-message-body, .markdown-content-container'
+              );
+              if (!hasUserContent && !hasAssistantContent) {
+                return;
+              }
+              // If we still can't determine, skip
+              if (!hasUserContent && !hasAssistantContent) return;
             }
 
             seen.add(msgId);
 
             let role, content;
 
-            if (isUserMessage) {
+            if (isUserMessage || msgEl.querySelector('.chat-user-message-container-wrapper, .chat-user-message')) {
               role = 'user';
-              // User Content Extraction: Cascading selector strategy
-              let contentEl = msgEl.querySelector('.user-message-text-content p.user-message-content.whitespace-pre-wrap');
-              if (!contentEl) {
-                contentEl = msgEl.querySelector('p.user-message-content.whitespace-pre-wrap');
-              }
+
+              // New DOM: p.user-message-content inside nested chat-user-message containers
+              let contentEl = msgEl.querySelector(
+                'p.user-message-content.whitespace-pre-wrap'
+              );
               if (!contentEl) {
                 contentEl = msgEl.querySelector('p.user-message-content');
               }
               if (!contentEl) {
                 contentEl = msgEl.querySelector('[class*="user-message-content"]');
               }
+              // Try the chunked-text-renderer-root container
               if (!contentEl) {
+                contentEl = msgEl.querySelector('.chunked-text-renderer-root p');
+              }
+              // Try chat-user-message div
+              if (!contentEl) {
+                const chatUserMsg = msgEl.querySelector('.chat-user-message');
+                if (chatUserMsg) {
+                  const clone = chatUserMsg.cloneNode(true);
+                  clone.querySelectorAll(
+                    'button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]'
+                  ).forEach(el => el.remove());
+                  content = clone.textContent.trim();
+                }
+              }
+              // Legacy: user-message-text-content
+              if (!contentEl && !content) {
                 const textContainer = msgEl.querySelector('.user-message-text-content');
                 if (textContainer) {
                   const clone = textContainer.cloneNode(true);
-                  clone.querySelectorAll('button, svg, .message-footer, [class*="button"], [class*="footer"]').forEach(el => el.remove());
-                  content = clone.textContent.trim();
-                } else {
-                  // Fallback: Extract from message wrapper
-                  const clone = msgEl.cloneNode(true);
-                  clone.querySelectorAll('button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]').forEach(el => el.remove());
+                  clone.querySelectorAll(
+                    'button, svg, .message-footer, [class*="button"], [class*="footer"]'
+                  ).forEach(el => el.remove());
                   content = clone.textContent.trim();
                 }
-              } else {
+              }
+              // Last resort fallback
+              if (!contentEl && !content) {
+                const clone = msgEl.cloneNode(true);
+                clone.querySelectorAll(
+                  'button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"], .message-hoc-container'
+                ).forEach(el => el.remove());
+                content = clone.textContent.trim();
+              }
+
+              if (contentEl && !content) {
                 content = contentEl.textContent.trim();
               }
             } else {
               role = 'assistant';
-              // Assistant Content Extraction: Try content container selectors
-              let contentContainer = msgEl.querySelector('#response-content-container.markdown-content-container');
+              // Assistant Content Extraction
+              let contentContainer = msgEl.querySelector(
+                '.message-hoc-container'
+              );
               if (!contentContainer) {
-                contentContainer = msgEl.querySelector('.markdown-content-container.markdown-prose');
+                contentContainer = msgEl.querySelector(
+                  '#response-content-container.markdown-content-container'
+                );
               }
               if (!contentContainer) {
-                contentContainer = msgEl.querySelector('.text-response-render-container');
+                contentContainer = msgEl.querySelector(
+                  '.markdown-content-container.markdown-prose'
+                );
               }
               if (!contentContainer) {
-                contentContainer = msgEl.querySelector('.markdown-content-container');
+                contentContainer = msgEl.querySelector(
+                  '.text-response-render-container'
+                );
               }
               if (!contentContainer) {
-                const responseBody = msgEl.querySelector('.response-message-body');
-                if (responseBody) {
-                  const clone = responseBody.cloneNode(true);
-                  clone.querySelectorAll('button, svg, .message-footer, [class*="button"], [class*="footer"]').forEach(el => el.remove());
-                  content = clone.textContent.trim();
-                } else {
-                  // Last resort: Extract from entire message element
-                  const clone = msgEl.cloneNode(true);
-                  clone.querySelectorAll('button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]').forEach(el => el.remove());
-                  content = clone.textContent.trim();
-                }
-              } else {
+                contentContainer = msgEl.querySelector(
+                  '.markdown-content-container'
+                );
+              }
+              if (!contentContainer) {
+                contentContainer = msgEl.querySelector('.response-message-body');
+              }
+
+              if (contentContainer) {
                 const clone = contentContainer.cloneNode(true);
-                clone.querySelectorAll('button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]').forEach(el => el.remove());
+                clone.querySelectorAll(
+                  'button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]'
+                ).forEach(el => el.remove());
+                content = clone.textContent.trim();
+              } else {
+                // Last resort: Extract from entire message element
+                const clone = msgEl.cloneNode(true);
+                clone.querySelectorAll(
+                  'button, svg, .message-footer, [class*="button"], [class*="footer"], [class*="action"]'
+                ).forEach(el => el.remove());
                 content = clone.textContent.trim();
               }
             }
@@ -187,7 +237,8 @@
      * Returns the main scrollable container for the chat interface.
      */
     getContainer: function () {
-      return document.querySelector('.chat-messages-container') ||
+      return document.querySelector('.chat-layout-input-container')?.parentElement ||
+        document.querySelector('.chat-messages-container') ||
         document.querySelector('[class*="chat-messages"]') ||
         document.querySelector('main') ||
         document.body;
@@ -197,27 +248,58 @@
      * Returns the CSS selectors used to identify message elements.
      */
     getMessageSelector: function () {
-      return 'div.user-message[id^="message-"], div[id^="message-"][class*="response-meesage-container"]';
+      return [
+        'div.qwen-chat-message-user',
+        'div.qwen-chat-message-assistant',
+        'div.qwen-chat-message',
+        'div[id^="qwen-chat-message-user-"]',
+        'div[id^="qwen-chat-message-assistant-"]',
+        // Legacy selectors as fallback
+        'div.user-message[id^="message-"]',
+        'div[id^="message-"][class*="response-meesage-container"]'
+      ].join(', ');
     },
 
     /**
      * Checks if the platform is currently in a streaming state.
-     * Monitors assistant messages for loading or streaming indicators.
+     * Monitors for loading or streaming indicators.
      *
      * @returns {boolean} True if active streaming is detected.
      */
     isStreaming: function () {
       try {
-        const assistantMessages = document.querySelectorAll('div[id^="message-"][class*="response-meesage-container"]');
+        // Check new structure: assistant messages with loading indicators
+        const assistantMessages = document.querySelectorAll(
+          'div.qwen-chat-message-assistant, div[id^="qwen-chat-message-assistant-"]'
+        );
         for (const msg of assistantMessages) {
-          const contentContainer = msg.querySelector('#response-content-container, .markdown-content-container');
-          if (contentContainer) {
-            const hasLoading = msg.querySelector('[class*="loading"], [class*="streaming"], [aria-busy="true"]');
-            if (hasLoading) {
-              return true;
-            }
+          const hasLoading = msg.querySelector(
+            '[class*="loading"], [class*="streaming"], [aria-busy="true"], .page-loading'
+          );
+          if (hasLoading) {
+            return true;
           }
         }
+
+        // Legacy check
+        const legacyAssistant = document.querySelectorAll(
+          'div[id^="message-"][class*="response-meesage-container"]'
+        );
+        for (const msg of legacyAssistant) {
+          const hasLoading = msg.querySelector(
+            '[class*="loading"], [class*="streaming"], [aria-busy="true"]'
+          );
+          if (hasLoading) {
+            return true;
+          }
+        }
+
+        // Check global loading indicator
+        const pageLoading = document.querySelector('.page-loading.page-loading-absolute');
+        if (pageLoading && pageLoading.getAttribute('aria-hidden') !== 'true') {
+          return true;
+        }
+
         return false;
       } catch (error) {
         return false;
@@ -256,4 +338,3 @@
     }
   };
 })();
-
