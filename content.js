@@ -59,7 +59,7 @@ function detectPlatform() {
       return null;
     }
 
-    const platforms = ['chatgpt', 'claude', 'gemini', 'kimi', 'deepseek', 'grok', 'qwen'];
+    const platforms = ['chatgpt', 'claude', 'gemini', 'kimi', 'deepseek', 'grok', 'qwen', 'perplexity'];
 
     for (const platformName of platforms) {
       const platform = window.HopperPlatform[platformName];
@@ -671,7 +671,11 @@ function scrollToMessage(id) {
   if (!target || !target.isConnected) return;
 
   const { container } = resolveScrollContainer(target);
-  smoothScrollToTarget(target, container);
+  if (currentPlatform?.name === 'Perplexity') {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    smoothScrollToTarget(target, container);
+  }
   animateMessageHighlight(target);
 }
 
@@ -718,13 +722,15 @@ function resolveScrollContainer(target) {
     container = document.querySelector('.flex-1.flex.flex-col') || document.querySelector('[class*="overflow"]');
   } else if (platformName === 'DeepSeek') {
     container = document.querySelector('.ds-scroll-area') || document.querySelector('[class*="ds-scroll-area"]') || document.querySelector('[class*="_0f72b0b"]');
+  } else if (platformName === 'Perplexity') {
+    container = document.querySelector('.scrollable-container') || document.querySelector('main') || document.querySelector('[class*="scroll"]');
   } else {
     container = document.querySelector('main') || document.querySelector('[class*="scroll"]');
   }
 
   const ancestor = findScrollableAncestor(target);
   if (ancestor && ancestor !== document.body) {
-    if (!(platformName === 'Grok' && container && container.getAttribute('data-testid') === 'drop-container')) {
+    if (!(platformName === 'Grok' && container && container.getAttribute('data-testid') === 'drop-container') && platformName !== 'Perplexity') {
       container = ancestor;
     }
   }
