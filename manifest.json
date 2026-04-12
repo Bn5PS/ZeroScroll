@@ -20,7 +20,9 @@
     "https://www.grok.com/*",
     "https://*.grok.com/*",
     "https://chat.qwen.ai/*",
-    "https://qwen.ai/*"
+    "https://qwen.ai/*",
+    "https://www.perplexity.ai/*",
+    "https://perplexity.ai/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -41,7 +43,9 @@
         "https://www.grok.com/*",
         "https://*.grok.com/*",
         "https://chat.qwen.ai/*",
-        "https://qwen.ai/*"
+        "https://qwen.ai/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
       ],
       "js": [
         "platforms/chatgpt.js",
@@ -51,6 +55,7 @@
         "platforms/deepseek.js",
         "platforms/grok.js",
         "platforms/qwen.js",
+        "platforms/perplexity.js",
         "content.js"
       ],
       "css": [
