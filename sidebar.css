@@ -261,3 +261,20 @@
 .hopper-badge:empty {
   display: none;
 }
+
+/* ── Hide Native Platform Checkboxes ── */
+/* 
+ * ChatGPT natively rolled out a bulk-select feature.
+ * The rules below force-hide those native checkboxes across the chat interface 
+ * and the left chat history sidebar so they are no longer visible. 
+ */
+main [role="checkbox"],
+#thread [role="checkbox"],
+article [role="checkbox"],
+[data-message-author-role] [role="checkbox"],
+[data-testid*="checkbox"],
+[class*="message-checkbox"],
+nav [role="checkbox"],
+nav input[type="checkbox"] {
+  display: none !important;
+}

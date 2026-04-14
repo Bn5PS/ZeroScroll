@@ -47,6 +47,30 @@
         "https://www.perplexity.ai/*",
         "https://perplexity.ai/*"
       ],
+      "css": [
+        "sidebar.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://chat.openai.com/*",
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://www.kimi.com/*",
+        "https://kimi.com/*",
+        "https://chat.deepseek.com/*",
+        "https://www.deepseek.com/*",
+        "https://deepseek.com/*",
+        "https://grok.com/*",
+        "https://www.grok.com/*",
+        "https://*.grok.com/*",
+        "https://chat.qwen.ai/*",
+        "https://qwen.ai/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
+      ],
       "js": [
         "platforms/chatgpt.js",
         "platforms/claude.js",
@@ -57,9 +81,6 @@
         "platforms/qwen.js",
         "platforms/perplexity.js",
         "content.js"
-      ],
-      "css": [
-        "sidebar.css"
       ],
       "run_at": "document_idle"
     }
