@@ -1,0 +1,45 @@
+name: Release Extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package extension
+        shell: pwsh
+        run: ./scripts/package-release.ps1
+
+      - name: Capture release asset name
+        id: asset
+        shell: pwsh
+        run: |
+          $zipFile = Get-ChildItem ./release/*.zip | Select-Object -First 1
+          if (-not $zipFile) {
+            throw "No release ZIP was generated."
+          }
+          "asset_name=$($zipFile.Name)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.asset.outputs.asset_name }}
+          path: ./release/${{ steps.asset.outputs.asset_name }}
+
+      - name: Upload asset to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" "./release/${{ steps.asset.outputs.asset_name }}" --clobber
